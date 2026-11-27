@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Bảng giá mít hôm nay, chữ lớn, dễ đọc." />
+    <title>Giá Mít Hôm Nay</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <span class="brand-icon" aria-hidden="true">
+          <img src="logo.jpg" alt="" />
+        </span>
+        <h1>Giá Mít Hôm Nay</h1>
+      </header>
+
+      <main>
+        <section class="hero">
+          <p class="hero-label">Bảng giá ngày</p>
+          <p class="hero-date" id="dateLabel">Đang tải...</p>
+          <div class="hero-highlight">
+            <span>Giá cao nhất hôm nay</span>
+            <strong class="top-name" id="topName">Đang tải...</strong>
+            <div><strong id="topPrice">...</strong> <small>đ/kg</small></div>
+          </div>
+        </section>
+
+        <p class="notice">
+          Giá chỉ để tham khảo. Khi bán, bà con nên hỏi lại thương lái hoặc vựa gần nhất.
+        </p>
+
+        <div class="content" id="content" aria-live="polite">
+          <p class="loading">Đang tải dữ liệu...</p>
+        </div>
+
+        <div class="load-error" id="loadError" hidden>
+          <p>Không tải được dữ liệu. Vui lòng kiểm tra kết nối rồi thử lại.</p>
+          <button type="button" id="reloadBtn">Tải lại dữ liệu</button>
+        </div>
+
+        <footer class="footer">
+          <p id="fetchedAt">Nguồn: banggianongsan.com</p>
+          <p class="status" id="updateStatus">Đang cập nhật giá mới...</p>
+          <a id="sourceLink" href="https://banggianongsan.com/gia-mit-hom-nay/" target="_blank" rel="noopener">
+            Xem bảng gốc ↗
+          </a>
+        </footer>
+      </main>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
