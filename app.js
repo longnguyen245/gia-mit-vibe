@@ -2,7 +2,10 @@
   'use strict';
 
   const SOURCE_URL = 'https://banggianongsan.com/gia-mit-hom-nay/';
+  const WP_API_URL =
+    'https://banggianongsan.com/wp-json/wp/v2/pages?slug=gia-mit-hom-nay&_fields=content,modified,link';
   const ENCODED_URL = encodeURIComponent(SOURCE_URL);
+  // Chỉ dùng khi REST API của nguồn không gọi được.
   const PROXY_URLS = [
     `https://api.cors.lol/?url=${ENCODED_URL}`,
     `https://api.codetabs.com/v1/proxy?quest=${ENCODED_URL}`,
@@ -245,7 +248,7 @@
     els.topPrice.textContent = '...';
     els.content.innerHTML = '<p class="loading">Đang tải dữ liệu...</p>';
     els.updateStatus.textContent = 'Đang tải dữ liệu từ banggianongsan.com...';
-    els.loadError.hidden = true;
+    if (els.loadError) els.loadError.hidden = true;
   }
 
   function showLoadError() {
@@ -254,42 +257,76 @@
     els.topPrice.textContent = '—';
     els.content.innerHTML = '';
     els.updateStatus.textContent = 'Không tải được dữ liệu.';
-    els.loadError.hidden = false;
+    if (els.loadError) els.loadError.hidden = false;
+  }
+
+  async function fetchFromWordPress(controller) {
+    const response = await fetch(WP_API_URL, { signal: controller.signal, cache: 'no-store' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+    const pages = await response.json();
+    const page = Array.isArray(pages) ? pages[0] : pages;
+    const html = page?.content?.rendered ?? '';
+    if (!html) throw new Error('API không trả nội dung bảng giá');
+
+    const parsed = parsePricesFromHtml(html);
+    if (!parsed.groups.some((group) => group.rows.length)) throw new Error('Không đọc được bảng giá');
+    if (page.modified) parsed.sourceModifiedAt = page.modified;
+    return parsed;
+  }
+
+  async function fetchFromProxy(url, controller) {
+    const response = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+    const html = await response.text();
+    const parsed = parsePricesFromHtml(html);
+    if (!parsed.groups.some((group) => group.rows.length)) throw new Error('Không đọc được bảng giá');
+    return parsed;
   }
 
   async function loadLiveData() {
     renderLoading();
-    let lastError = null;
+    let parsed = null;
 
-    for (const url of PROXY_URLS) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 12000);
+    // Nguồn chính: REST API của chính trang nguồn, có CORS nên fetch trực tiếp được.
+    const wpController = new AbortController();
+    const wpTimer = setTimeout(() => wpController.abort(), 10000);
+    try {
+      parsed = await fetchFromWordPress(wpController);
+    } catch (error) {
+      console.warn('[gia-mit] REST API lỗi, thử proxy:', error?.message ?? error);
+    } finally {
+      clearTimeout(wpTimer);
+    }
+
+    // Dự phòng: thử các proxy cùng lúc nếu API không dùng được.
+    if (!parsed) {
+      const controllers = PROXY_URLS.map(() => new AbortController());
+      const timers = controllers.map((controller) => setTimeout(() => controller.abort(), 8000));
 
       try {
-        const response = await fetch(url, { signal: controller.signal, cache: 'no-store' });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-        const html = await response.text();
-        const parsed = parsePricesFromHtml(html);
-        if (!parsed.groups.some((group) => group.rows.length)) throw new Error('Không đọc được bảng giá');
-
-        currentData = parsed;
-        renderHeader();
-        renderPrices();
-        els.updateStatus.textContent = 'Đã cập nhật từ banggianongsan.com.';
-        return;
+        parsed = await Promise.any(
+          PROXY_URLS.map((url, index) => fetchFromProxy(url, controllers[index]))
+        );
+        controllers.forEach((controller) => controller.abort());
       } catch (error) {
-        lastError = error;
+        console.warn('[gia-mit] Không tải được dữ liệu:', error?.message ?? error);
+        timers.forEach(clearTimeout);
+        showLoadError();
+        return;
       } finally {
-        clearTimeout(timer);
+        timers.forEach(clearTimeout);
       }
     }
 
-    console.warn('[gia-mit] Không tải được dữ liệu:', lastError);
-    showLoadError();
+    currentData = parsed;
+    renderHeader();
+    renderPrices();
+    els.updateStatus.textContent = 'Đã cập nhật từ banggianongsan.com.';
   }
 
-  els.reloadBtn.addEventListener('click', loadLiveData);
+  if (els.reloadBtn) els.reloadBtn.addEventListener('click', loadLiveData);
 
   /* ---------- Hiển thị ---------- */
 
@@ -336,5 +373,5 @@
     `).join('');
   }
 
-  loadLiveData();
+  loadLiveData().catch(showLoadError);
 })();
